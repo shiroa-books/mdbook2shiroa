@@ -11,7 +11,7 @@ from pathlib import Path
 
 from mdbook2shiroa.config import MdBookConfig, load_mdbook_config
 from mdbook2shiroa.summary import parse_summary, slugify_rel_md
-from mdbook2shiroa.typst_emit import TypstEmitter, _escape_typst_str
+from mdbook2shiroa.typst_emit import TypstEmitter, _escape_typst_str, slugify
 
 
 def find_pandoc() -> str:
@@ -43,17 +43,42 @@ def md_to_pandoc_json(md_text: str, pandoc_bin: str) -> dict:
 
 
 class MdBookTypstEmitter(TypstEmitter):
-    """TypstEmitter with mdBook relative `.md` cross-link resolution."""
+    """TypstEmitter with mdBook relative `.md` cross-link resolution and section numbering."""
 
     def __init__(
         self,
         md_to_typ: dict[str, str],
         current_md_rel: str,
         source_dir: Path | None = None,
+        chap_num: int | None = None,
     ) -> None:
         super().__init__(labels={}, default_lang="lean", strip_first_heading=True, source_dir=source_dir)
         self.md_to_typ = md_to_typ
         self.current_md_rel = current_md_rel
+        self.chap_num = chap_num
+        self._sec_counters = [0, 0]
+
+    def _emit_block(self, block: dict, indent: str = "") -> str:
+        if block.get("t") == "Header" and self.chap_num is not None:
+            level, attr, inlines = block.get("c")
+            if self.strip_first_heading and not self._stripped_first:
+                self._stripped_first = True
+                return ""
+            title_txt = self._emit_inlines(inlines).strip()
+            adj_level = max(1, level - 1) if self.strip_first_heading else level
+            prefix_num = ""
+            if adj_level == 1:
+                self._sec_counters[0] += 1
+                self._sec_counters[1] = 0
+                prefix_num = f"{self.chap_num}.{self._sec_counters[0]}. "
+            elif adj_level == 2 and self._sec_counters[0] > 0:
+                self._sec_counters[1] += 1
+                prefix_num = f"{self.chap_num}.{self._sec_counters[0]}.{self._sec_counters[1]}. "
+            eqs = "=" * adj_level
+            ident = attr[0] if attr and attr[0] else ""
+            lbl = f" <{slugify(ident)}>" if ident else ""
+            return f"{indent}{eqs} {prefix_num}{title_txt}{lbl}"
+        return super()._emit_block(block, indent=indent)
 
     def _emit_inline(self, inl: dict) -> str:
         if inl.get("t") == "Link":
@@ -193,7 +218,12 @@ def convert_mdbook(
             typ_rel = md_to_typ[item.rel_path]
             md_raw = md_file.read_text(encoding="utf-8")
             doc = md_to_pandoc_json(md_raw, pandoc_bin)
-            body = MdBookTypstEmitter(md_to_typ, item.rel_path, source_dir=src_dir).emit_doc(doc)
+            body = MdBookTypstEmitter(
+                md_to_typ,
+                item.rel_path,
+                source_dir=src_dir,
+                chap_num=None if config.no_section_label else chap_num,
+            ).emit_doc(doc)
             _write_page(output_dir / typ_rel, display_title, body, is_chapter=True)
             indent_prefix = "  " if item.indent > 0 else ""
             summary_lines.append(f'{indent_prefix}- #chapter("{typ_rel}")[{_typst_summary_label(display_title)}]')

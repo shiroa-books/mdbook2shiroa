@@ -27,7 +27,7 @@ class TestMdBook2Shiroa(unittest.TestCase):
                 encoding="utf-8",
             )
             (src / "main" / "01_intro.md").write_text(
-                "# Intro\n\nSee [Expr](./02_expr.md).\n\n```lean\n#check Nat\n```\n",
+                "# Intro\n\nSee [Expr](./02_expr.md).\n\n## Sub\n\n```lean\n#check Nat\n```\n",
                 encoding="utf-8",
             )
             (src / "main" / "02_expr.md").write_text(
@@ -46,6 +46,7 @@ class TestMdBook2Shiroa(unittest.TestCase):
 
             intro_txt = (out_dir / "chapters" / "main" / "01-intro.typ").read_text(encoding="utf-8")
             self.assertIn('#cross-link("/chapters/main/02-expr.typ")[Expr]', intro_txt)
+            self.assertIn("= 1.1. Sub", intro_txt)
             self.assertIn("```lean\n#check Nat\n```", intro_txt)
 
 
