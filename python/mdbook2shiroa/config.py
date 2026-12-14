@@ -14,6 +14,7 @@ class MdBookConfig:
     src: str = "src"
     repository: str | None = None
     language: str = "en"
+    no_section_label: bool = False
 
 
 def load_mdbook_config(book_root: Path) -> MdBookConfig:
@@ -37,6 +38,7 @@ def load_mdbook_config(book_root: Path) -> MdBookConfig:
     src = book_sec.get("src", "src")
     repository = html_sec.get("git-repository-url")
     language = book_sec.get("language", "en")
+    no_section_label = bool(html_sec.get("no-section-label", False))
 
     return MdBookConfig(
         title=title,
@@ -44,4 +46,5 @@ def load_mdbook_config(book_root: Path) -> MdBookConfig:
         src=src,
         repository=repository,
         language=language,
+        no_section_label=no_section_label,
     )

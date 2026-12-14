@@ -172,6 +172,8 @@ def convert_mdbook(
     _copy_assets(book_root, src_dir, output_dir)
 
     summary_lines: list[str] = []
+    chap_num = 0
+    sub_num = 0
     for item in items:
         if item.kind == "part":
             summary_lines.append(f"= {item.title}")
@@ -179,13 +181,22 @@ def convert_mdbook(
             md_file = src_dir / item.rel_path
             if not md_file.is_file():
                 continue
+            if item.indent == 0:
+                chap_num += 1
+                sub_num = 0
+                num_prefix = f"{chap_num}."
+            else:
+                sub_num += 1
+                num_prefix = f"{chap_num}.{sub_num}."
+
+            display_title = item.title if config.no_section_label else f"{num_prefix} {item.title}"
             typ_rel = md_to_typ[item.rel_path]
             md_raw = md_file.read_text(encoding="utf-8")
             doc = md_to_pandoc_json(md_raw, pandoc_bin)
             body = MdBookTypstEmitter(md_to_typ, item.rel_path, source_dir=src_dir).emit_doc(doc)
-            _write_page(output_dir / typ_rel, item.title, body, is_chapter=True)
+            _write_page(output_dir / typ_rel, display_title, body, is_chapter=True)
             indent_prefix = "  " if item.indent > 0 else ""
-            summary_lines.append(f'{indent_prefix}- #chapter("{typ_rel}")[{_typst_summary_label(item.title)}]')
+            summary_lines.append(f'{indent_prefix}- #chapter("{typ_rel}")[{_typst_summary_label(display_title)}]')
 
     book_typ = _render_book_typ(config, summary_lines, repository=repository)
     (output_dir / "book.typ").write_text(book_typ, encoding="utf-8")

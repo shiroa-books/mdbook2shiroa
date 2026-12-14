@@ -41,7 +41,8 @@ class TestMdBook2Shiroa(unittest.TestCase):
             book_txt = (out_dir / "book.typ").read_text(encoding="utf-8")
             self.assertIn('title: "Sample MdBook"', book_txt)
             self.assertIn("= Main", book_txt)
-            self.assertIn('- #chapter("chapters/main/01-intro.typ")[Intro]', book_txt)
+            self.assertIn('- #chapter("chapters/main/01-intro.typ")[1\\. Intro]', book_txt)
+            self.assertIn('- #chapter("chapters/main/02-expr.typ")[2\\. Expr]', book_txt)
 
             intro_txt = (out_dir / "chapters" / "main" / "01-intro.typ").read_text(encoding="utf-8")
             self.assertIn('#cross-link("/chapters/main/02-expr.typ")[Expr]', intro_txt)
